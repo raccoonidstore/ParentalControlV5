@@ -1,0 +1,46 @@
+name: Deploy Web
+
+on:
+  push:
+    branches: [main, master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Ekstrak zip
+        run: |
+          for z in ./*.zip; do
+            if [ -f "$z" ]; then unzip -q -o "$z"; fi
+          done
+
+      - name: Cari folder web
+        id: cari
+        run: |
+          page=$(find . -path '*web/index.html' -print -quit)
+          test -n "$page" || { echo "::error::web/index.html tidak ditemukan"; exit 1; }
+          echo "dir=$(dirname "$page")" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/configure-pages@v5
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: ${{ steps.cari.outputs.dir }}
+
+      - id: deployment
+        uses: actions/deploy-pages@v4
